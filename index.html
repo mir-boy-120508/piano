@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Web Piano 3Octaves</title>
+    <title>Web Piano 2Octaves</title>
     
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -31,12 +31,12 @@
             display: flex;
             position: relative;
             width: 100%;
-            height: 100%; /* 画面の下から上まで引き伸ばす */
+            height: 100%;
             background: #000;
             padding: 0;
         }
 
-        /* 白鍵：画面の縦幅100%を使い、横幅は均等に分配 */
+        /* 白鍵：横幅が広がって押しやすくなりました */
         .key {
             flex: 1;
             height: 100%;
@@ -50,15 +50,14 @@
             background: #ddd;
         }
 
-        /* 黒鍵：白鍵の上に浮かせる */
+        /* 黒鍵 */
         .key.black {
             position: absolute;
-            height: 60%; /* 縦幅は画面の6割くらい */
+            height: 60%;
             background: linear-gradient(to bottom, #111 0%, #333 100%);
             border: 1px solid #000;
             border-radius: 0 0 3px 3px;
             z-index: 2;
-            /* 横幅と位置はJavaScriptで動的に計算してきれいに配置します */
         }
         .key.black:active {
             background: #555;
@@ -70,23 +69,13 @@
     <div class="keyboard" id="piano-keyboard"></div>
 
     <script>
-        // 音を鳴らす設定（Web Audio API）
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         let audioCtx = null;
 
-        // 3オクターブ分のデータ（音名と周波数）
-        // ド(C3) から シ(B5) までの36鍵
+        // 2オクターブ分のデータ（使いやすい真ん中の音域）
+        // C4（真ん中のド）から B5（高いシ）までの24鍵
         const notes = [
-            // --- オクターブ 1 ---
-            { note: 'C3', freq: 130.81, isBlack: false }, { note: 'C#3', freq: 138.59, isBlack: true },
-            { note: 'D3', freq: 146.83, isBlack: false }, { note: 'D#3', freq: 154.34, isBlack: true },
-            { note: 'E3', freq: 164.81, isBlack: false },
-            { note: 'F3', freq: 174.61, isBlack: false }, { note: 'F#3', freq: 185.00, isBlack: true },
-            { note: 'G3', freq: 196.00, isBlack: false }, { note: 'G#3', freq: 207.65, isBlack: true },
-            { note: 'A3', freq: 220.00, isBlack: false }, { note: 'A#3', freq: 233.08, isBlack: true },
-            { note: 'B3', freq: 246.94, isBlack: false },
-            
-            // --- オクターブ 2 ---
+            // --- オクターブ 1 (真ん中の音域) ---
             { note: 'C4', freq: 261.63, isBlack: false }, { note: 'C#4', freq: 277.18, isBlack: true },
             { note: 'D4', freq: 293.66, isBlack: false }, { note: 'D#4', freq: 311.13, isBlack: true },
             { note: 'E4', freq: 329.63, isBlack: false },
@@ -95,7 +84,7 @@
             { note: 'A4', freq: 440.00, isBlack: false }, { note: 'A#4', freq: 466.16, isBlack: true },
             { note: 'B4', freq: 493.88, isBlack: false },
 
-            // --- オクターブ 3 ---
+            // --- オクターブ 2 (少し高い音域) ---
             { note: 'C5', freq: 523.25, isBlack: false }, { note: 'C#5', freq: 554.37, isBlack: true },
             { note: 'D5', freq: 587.33, isBlack: false }, { note: 'D#5', freq: 622.25, isBlack: true },
             { note: 'E5', freq: 659.25, isBlack: false },
@@ -109,30 +98,24 @@
         const whiteKeys = notes.filter(n => !n.isBlack);
         const totalWhiteKeys = whiteKeys.length;
 
-        // 鍵盤を画面に生成する関数
         function createKeyboard() {
-            container.innerHTML = ''; // 初期化
+            container.innerHTML = '';
             
-            // 画面の幅から、白鍵1枚あたりの幅（%）を計算
             const whiteKeyWidthPercent = 100 / totalWhiteKeys;
             let whiteKeyIndex = 0;
 
             notes.forEach((noteData) => {
                 const keyDiv = document.createElement('div');
                 
-                // タッチした瞬間に音が鳴るように「touchstart」イベントを使用（音ズレ対策）
                 keyDiv.addEventListener('touchstart', (e) => {
-                    e.preventDefault(); // 画面のズームやスクロールを防止
+                    e.preventDefault();
                     playTone(noteData.freq);
                 });
-                // パソコンのブラウザでのテスト用
                 keyDiv.addEventListener('mousedown', () => playTone(noteData.freq));
 
                 if (noteData.isBlack) {
                     keyDiv.className = 'key black';
-                    // 黒鍵の幅は白鍵の約65%
                     const blackKeyWidth = whiteKeyWidthPercent * 0.65;
-                    // 黒鍵を正しい位置（白鍵と白鍵の間）に配置するための計算
                     const leftPosition = (whiteKeyIndex * whiteKeyWidthPercent) - (blackKeyWidth / 2);
                     
                     keyDiv.style.width = blackKeyWidth + '%';
@@ -145,7 +128,6 @@
             });
         }
 
-        // 音を鳴らすロジック
         function playTone(frequency) {
             if (!audioCtx) {
                 audioCtx = new AudioContext();
@@ -154,11 +136,9 @@
             const oscillator = audioCtx.createOscillator();
             const gainNode = audioCtx.createGain();
 
-            // 'triangle'（三角波）にすると、サイン波より少しマイルドなピアノっぽい音になります
             oscillator.type = 'triangle'; 
             oscillator.frequency.value = frequency;
 
-            // 音の切れ方を少し滑らかに（余韻を作る）
             gainNode.gain.setValueAtTime(0.4, audioCtx.currentTime);
             gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.0);
 
@@ -169,7 +149,6 @@
             oscillator.stop(audioCtx.currentTime + 1.0);
         }
 
-        // 画面起動時と、画面の向きが変わったときに鍵盤を再描画
         window.addEventListener('resize', createKeyboard);
         createKeyboard();
     </script>
