@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Web Piano</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 鍵盤全体のコンテナ */
+        .keyboard {
+            display: flex;
+            position: relative;
+            background: #000;
+            padding: 5px;
+            border-radius: 10px;
+        }
+
+        /* 白鍵のスタイル */
+        .key {
+            width: 60px;
+            height: 200px;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 0 0 5px 5px;
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+        .key:active {
+            background: #e0e0e0;
+        }
+
+        /* 黒鍵のスタイル（白鍵の上に重ねる） */
+        .key.black {
+            width: 40px;
+            height: 120px;
+            background: black;
+            border: none;
+            position: absolute;
+            z-index: 2;
+            margin-left: -20px; /* 白鍵の間に配置するための調整 */
+        }
+        .key.black:active {
+            background: #333;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="keyboard">
+        <div class="key" onclick="playTone(261.63)"></div> <div class="key black" style="left: 50px;" onclick="playTone(277.18)"></div> <div class="key" onclick="playTone(293.66)"></div> <div class="key black" style="left: 110px;" onclick="playTone(311.13)"></div> <div class="key" onclick="playTone(329.63)"></div> <div class="key" onclick="playTone(349.23)"></div> <div class="key black" style="left: 230px;" onclick="playTone(369.99)"></div> <div class="key" onclick="playTone(392.00)"></div> <div class="key black" style="left: 290px;" onclick="playTone(415.30)"></div> <div class="key" onclick="playTone(440.00)"></div> <div class="key black" style="left: 350px;" onclick="playTone(466.16)"></div> <div class="key" onclick="playTone(493.88)"></div> <div class="key" onclick="playTone(523.25)"></div> </div>
+
+    <script>
+        // 音を鳴らすための設定（Web Audio API）
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function playTone(frequency) {
+            // 最初の一歩（ユーザーが画面を触ったタイミング）でオーディオ機能を起動する
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+
+            // 音を作る「発振器（Oscillator）」を用意
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = 'sine'; // サイン波（優しいピポーという音）
+            oscillator.frequency.value = frequency; // 周波数（音の高さ）を指定
+
+            // 音量をだんだん小さくして、自然に消えるようにする（エンベロープ）
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            // 音を鳴らして、0.8秒後に自動で止める
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.8);
+        }
+    </script>
+</body>
+</html>
