@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Web Piano 2Octaves</title>
+    <title>Web Vibraphone</title>
     
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -36,7 +36,7 @@
             padding: 0;
         }
 
-        /* 白鍵：横幅が広がって押しやすくなりました */
+        /* 白鍵 */
         .key {
             flex: 1;
             height: 100%;
@@ -72,10 +72,9 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         let audioCtx = null;
 
-        // 2オクターブ分のデータ（使いやすい真ん中の音域）
-        // C4（真ん中のド）から B5（高いシ）までの24鍵
+        // 2オクターブ ＋ 最高音のド（C6）を追加した25鍵データ
         const notes = [
-            // --- オクターブ 1 (真ん中の音域) ---
+            // --- オクターブ 1 ---
             { note: 'C4', freq: 261.63, isBlack: false }, { note: 'C#4', freq: 277.18, isBlack: true },
             { note: 'D4', freq: 293.66, isBlack: false }, { note: 'D#4', freq: 311.13, isBlack: true },
             { note: 'E4', freq: 329.63, isBlack: false },
@@ -84,14 +83,17 @@
             { note: 'A4', freq: 440.00, isBlack: false }, { note: 'A#4', freq: 466.16, isBlack: true },
             { note: 'B4', freq: 493.88, isBlack: false },
 
-            // --- オクターブ 2 (少し高い音域) ---
+            // --- オクターブ 2 ---
             { note: 'C5', freq: 523.25, isBlack: false }, { note: 'C#5', freq: 554.37, isBlack: true },
             { note: 'D5', freq: 587.33, isBlack: false }, { note: 'D#5', freq: 622.25, isBlack: true },
             { note: 'E5', freq: 659.25, isBlack: false },
             { note: 'F5', freq: 698.46, isBlack: false }, { note: 'F#5', freq: 739.99, isBlack: true },
             { note: 'G5', freq: 783.99, isBlack: false }, { note: 'G#5', freq: 830.61, isBlack: true },
             { note: 'A5', freq: 880.00, isBlack: false }, { note: 'A#5', freq: 932.33, isBlack: true },
-            { note: 'B5', freq: 987.77, isBlack: false }
+            { note: 'B5', freq: 987.77, isBlack: false },
+
+            // --- 最高音のド ---
+            { note: 'C6', freq: 1046.50, isBlack: false }
         ];
 
         const container = document.getElementById('piano-keyboard');
@@ -109,9 +111,9 @@
                 
                 keyDiv.addEventListener('touchstart', (e) => {
                     e.preventDefault();
-                    playTone(noteData.freq);
+                    playVibraphone(noteData.freq);
                 });
-                keyDiv.addEventListener('mousedown', () => playTone(noteData.freq));
+                keyDiv.addEventListener('mousedown', () => playVibraphone(noteData.freq));
 
                 if (noteData.isBlack) {
                     keyDiv.className = 'key black';
@@ -128,25 +130,50 @@
             });
         }
 
-        function playTone(frequency) {
+        // ビブラフォンの音を作るロジック
+        function playVibraphone(frequency) {
             if (!audioCtx) {
                 audioCtx = new AudioContext();
             }
 
-            const oscillator = audioCtx.createOscillator();
+            // メインの音源（サイン波がビブラフォンの澄んだ金属音に近い）
+            const osc = audioCtx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = frequency;
+
+            // 音量コントロール用（エンベロープ）
             const gainNode = audioCtx.createGain();
+            
+            // ビブラフォン特有の「ヴィブラート（音量の揺れ）」を作るための低周波発振器(LFO)
+            const lfo = audioCtx.createOscillator();
+            const lfoGain = audioCtx.createGain();
+            lfo.type = 'sine';
+            lfo.frequency.value = 6.0; // 1秒間に6回揺らす（心地よいビブラート）
 
-            oscillator.type = 'triangle'; 
-            oscillator.frequency.value = frequency;
+            // 接続設定：LFOでメインの音量を揺らす
+            lfoGain.gain.value = 0.15; // 揺れの強さ
+            lfo.connect(lfoGain);
+            lfoGain.connect(gainNode.gain);
 
-            gainNode.gain.setValueAtTime(0.4, audioCtx.currentTime);
-            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.0);
+            // 音の鳴り方（アタックは一瞬、その後ゆっくり消える）
+            const now = audioCtx.currentTime;
+            gainNode.gain.setValueAtTime(0, now);
+            // 触った瞬間に音量を最大に（0.01秒で立ち上げる）
+            gainNode.gain.linearRampToValueAtTime(0.6, now + 0.01);
+            // 2.0秒かけて滑らかに音が消えていく（長い余韻）
+            gainNode.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
 
-            oscillator.connect(gainNode);
+            // すべてをスピーカーに接続
+            osc.connect(gainNode);
             gainNode.connect(audioCtx.destination);
 
-            oscillator.start();
-            oscillator.stop(audioCtx.currentTime + 1.0);
+            // 演奏スタート
+            osc.start(now);
+            lfo.start(now);
+
+            // 2秒後に停止してメモリを解放
+            osc.stop(now + 2.0);
+            lfo.stop(now + 2.0);
         }
 
         window.addEventListener('resize', createKeyboard);
